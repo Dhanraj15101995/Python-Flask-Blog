@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 10, 2025 at 09:41 AM
+-- Generation Time: Dec 11, 2025 at 12:03 PM
 -- Server version: 10.4.27-MariaDB
 -- PHP Version: 7.4.33
 
@@ -127,6 +127,28 @@ INSERT INTO `posts` (`sno`, `title`, `sub_title`, `slug`, `content`, `img_file`,
 (23, 'sas', '', '', 'adad', '', 'Admin', '2025-12-09 17:40:21', NULL),
 (24, 'vbgrtb', 'gvdgv', 'gg-gdg', 'grgg', 'ghrh.png', 'Admin', '2025-12-09 17:46:47', NULL);
 
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `profiles`
+--
+
+CREATE TABLE `profiles` (
+  `sno` int(11) NOT NULL,
+  `name` varchar(100) DEFAULT NULL,
+  `old_img_file` varchar(500) NOT NULL,
+  `new_img_file` varchar(500) NOT NULL,
+  `created_date` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_date` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `profiles`
+--
+
+INSERT INTO `profiles` (`sno`, `name`, `old_img_file`, `new_img_file`, `created_date`, `updated_date`) VALUES
+(1, 'Dhanraj Kamurti', 'undraw_profile.svg', 'IMG-20250816-WA0001.jpg', '2025-12-10 15:41:03', '2025-12-11 16:05:45');
+
 --
 -- Indexes for dumped tables
 --
@@ -150,6 +172,12 @@ ALTER TABLE `posts`
   ADD PRIMARY KEY (`sno`);
 
 --
+-- Indexes for table `profiles`
+--
+ALTER TABLE `profiles`
+  ADD PRIMARY KEY (`sno`);
+
+--
 -- AUTO_INCREMENT for dumped tables
 --
 
@@ -170,6 +198,12 @@ ALTER TABLE `contacts`
 --
 ALTER TABLE `posts`
   MODIFY `sno` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
+
+--
+-- AUTO_INCREMENT for table `profiles`
+--
+ALTER TABLE `profiles`
+  MODIFY `sno` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
