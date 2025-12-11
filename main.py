@@ -16,6 +16,7 @@ local_server = True
 app = Flask(__name__)
 app.secret_key = 'super-secret-key'
 app.config['UPLOAD_FOLDER'] = params['upload_location']
+app.config['PROFILE_FOLDER'] = params['profile_location']
 app.config.update(
     MAIL_SERVER = 'smtp.gmail.com',
     MAIL_PORT = '465',
@@ -28,6 +29,8 @@ if(local_server):
     app.config["SQLALCHEMY_DATABASE_URI"] = params['local_url']
 else:
     app.config["SQLALCHEMY_DATABASE_URI"] = params['prod_url']
+
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
 @app.template_filter()
@@ -63,9 +66,9 @@ class Contacts(db.Model):
     name = db.Column(db.String(80), nullable=False)
     email = db.Column(db.String(120), nullable=False)
     phone_num = db.Column(db.String(12), nullable=False)
-    msg = db.Column(db.String(500), nullable=False) 
-    created_date = db.Column(db.String(20), nullable=True)
-    updated_date = db.Column(db.String(20))
+    msg = db.Column(db.String(500), nullable=False)
+    created_date = db.Column(db.DateTime, nullable=True)
+    updated_date = db.Column(db.DateTime, nullable=True)
 
 class Posts(db.Model):
     sno = db.Column(db.Integer, primary_key=True)
@@ -74,9 +77,9 @@ class Posts(db.Model):
     slug = db.Column(db.String(50), nullable=False, unique=True)
     content = db.Column(db.String(500), nullable=False)
     img_file = db.Column(db.String(500), nullable=True)
-    posted_by = db.Column(db.String(12), nullable=False) 
-    created_date = db.Column(db.String(20), nullable=True)
-    updated_date = db.Column(db.String(20))
+    posted_by = db.Column(db.String(120), nullable=False)
+    created_date = db.Column(db.DateTime, nullable=True)
+    updated_date = db.Column(db.DateTime, nullable=True)
 
 class Abouts(db.Model):
     sno = db.Column(db.Integer, primary_key=True)
@@ -84,8 +87,16 @@ class Abouts(db.Model):
     sub_title = db.Column(db.String(120), nullable=False)
     content = db.Column(db.String(500), nullable=False)
     img_file = db.Column(db.String(500), nullable=True)
-    created_date = db.Column(db.String(20), nullable=True)
-    updated_date = db.Column(db.String(20))
+    created_date = db.Column(db.DateTime, nullable=True)
+    updated_date = db.Column(db.DateTime, nullable=True)
+
+class Profiles(db.Model):
+    sno = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=True)
+    old_img_file = db.Column(db.String(500), nullable=True)
+    new_img_file = db.Column(db.String(500), nullable=True)
+    created_date = db.Column(db.DateTime, nullable=True)
+    updated_date = db.Column(db.DateTime, nullable=True)
 
 @app.route("/")
 def home():
@@ -177,6 +188,12 @@ def contact():
 
 
 # Admin Panel Code
+# All pages to show profile name and profile image
+@app.context_processor
+def inject_profile():
+    profile = Profiles.query.first()
+    return dict(profile=profile)
+
 # Dashboard  Route
 @app.route("/Admin/dashboard", methods =['GET', 'POST'])
 def dashboard():
@@ -246,6 +263,14 @@ def file_exists_filter(filename):
     if not filename:
         return False
     file_path = os.path.join(app.root_path, 'static', 'assets', 'img', filename)
+    return os.path.exists(file_path)
+
+# Profile-specific file exists filter for Admin/img
+@app.template_filter('profile_file_exists')
+def profile_file_exists_filter(filename):
+    if not filename:
+        return False
+    file_path = os.path.join(app.root_path, 'static', 'Admin', 'img', filename)
     return os.path.exists(file_path)
 
 @app.route("/Admin/add", methods=['GET', 'POST'])
@@ -411,8 +436,8 @@ def deletecontact(sno):
 @app.route("/Admin/delete-today-contact/<string:sno>", methods=['GET', 'POST'])
 def deletetodaycontact(sno):
     if ('user' in session and session['user'] == params['admin_user']):
-        post = Contacts.query.filter_by(sno=sno).first()
-        db.session.delete(post)
+        contact = Contacts.query.filter_by(sno=sno).first()
+        db.session.delete(contact)
         db.session.commit()
         return redirect(url_for('todaycontact'))
     return redirect(url_for('dashboard'))
@@ -420,7 +445,6 @@ def deletetodaycontact(sno):
 # Uploader Route
 @app.route("/Admin/uploader", methods =['GET', 'POST'])
 def uploader():
-    # user already logged in
     if ('user' in session and session['user'] == params['admin_user']):
         if(request.method == 'POST'):
             f = request.files.get('img_file')
@@ -445,6 +469,62 @@ def uploader():
     
     flash("You need to log in to access the file uploader.", 'danger')
     return redirect(url_for('dashboard'))
+
+# Uploader profile
+@app.route("/Admin/Profile", methods=['GET', 'POST'])
+def profile():
+    if 'user' not in session or session['user'] != params['admin_user']:
+        return redirect(url_for('dashboard'))
+
+    profile = Profiles.query.first()
+
+    if request.method == 'POST':
+        name = request.form.get("name")
+        new_img = request.files.get("new_img_file")
+        updated_at = datetime.now()
+
+        if not profile:
+            profile = Profiles(
+                name=name,
+                old_img_file=None,
+                new_img_file=None,
+                created_date=updated_at,
+                updated_date=updated_at
+            )
+            db.session.add(profile)
+            db.session.flush()
+
+        else:
+            profile.name = name
+            profile.updated_date = updated_at
+
+        if new_img and new_img.filename != "":
+            filename = secure_filename(new_img.filename)
+            if filename == "":
+                flash("Invalid filename.", "danger")
+                return redirect(url_for('profile'))
+            
+            if profile.new_img_file:
+                profile.old_img_file = profile.new_img_file
+
+            save_path = os.path.join(app.config['PROFILE_FOLDER'], filename)
+            try:
+                new_img.save(save_path)
+                profile.new_img_file = filename
+            except Exception as e:
+                flash(f"Failed to save uploaded file: {e}", "danger")
+                db.session.rollback()
+                return redirect(url_for('profile'))
+        try:
+            db.session.commit()
+            return redirect(url_for('dashboard'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Database error: {e}", "danger")
+
+        return redirect(url_for('profile'))
+
+    return render_template("Admin/profile.html", params=params, profile=profile)
 
 # Logout Route
 @app.route("/Admin/logout")
